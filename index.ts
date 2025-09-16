@@ -17,7 +17,6 @@ import gradient, { rainbow } from "gradient-string";
 import ora from "ora";
 import boxen from "boxen";
 
-const modelName = "qwen3:8b"; // Replace with your model name
 const messages: ModelMessage[] = [];
 
 // Zod schemas for validation
@@ -265,6 +264,133 @@ async function connectToServers(
   return { serverClients, allTools };
 }
 
+function isEmbeddingModel(modelName: string): boolean {
+  const embeddingKeywords = ["embed"];
+  const lowerName = modelName.toLowerCase();
+  return embeddingKeywords.some((keyword) => lowerName.includes(keyword));
+}
+
+async function listOllamaModels(): Promise<string[]> {
+  const spinner = ora("Fetching available Ollama models...").start();
+
+  try {
+    const response = await fetch("http://localhost:11434/api/tags");
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const data = (await response.json()) as {
+      models?: Array<{ name: string }>;
+    };
+    const allModels = data.models?.map((model) => model.name) || [];
+
+    // Filter out embedding models
+    const chatModels = allModels.filter((model) => !isEmbeddingModel(model));
+    const filteredCount = allModels.length - chatModels.length;
+
+    if (filteredCount > 0) {
+      spinner.succeed(
+        `Found ${chalk.cyan(
+          chatModels.length
+        )} chat models (filtered out ${chalk.yellow(
+          filteredCount
+        )} embedding models)`
+      );
+    } else {
+      spinner.succeed(
+        `Found ${chalk.cyan(chatModels.length)} available models`
+      );
+    }
+
+    return chatModels;
+  } catch (error) {
+    spinner.fail("Failed to fetch Ollama models");
+
+    if (error instanceof Error && error.message.includes("ECONNREFUSED")) {
+      console.error(
+        chalk.red(
+          "❌ Cannot connect to Ollama. Please ensure Ollama is running on localhost:11434"
+        )
+      );
+    } else {
+      console.error(chalk.red("❌ Error fetching models:"), error);
+    }
+
+    return [];
+  }
+}
+
+async function selectModel(): Promise<string> {
+  const models = await listOllamaModels();
+
+  if (models.length === 0) {
+    console.log(
+      chalk.yellow(
+        "⚠️  No models found. You can still enter a model name manually."
+      )
+    );
+
+    const { manualModel } = await inquirer.prompt([
+      {
+        type: "input",
+        name: "manualModel",
+        message: "Enter model name:",
+        validate: (input: string) => {
+          if (!input.trim()) {
+            return "Please enter a model name.";
+          }
+          return true;
+        },
+      },
+    ]);
+
+    return manualModel.trim();
+  }
+
+  // Add option to enter custom model
+  const choices = [
+    ...models.map((model) => ({
+      name: `${chalk.cyan(model)} ${chalk.dim("(available)")}`,
+      value: model,
+    })),
+    new inquirer.Separator(),
+    {
+      name: chalk.yellow("Enter custom model name"),
+      value: "__custom__",
+    },
+  ];
+
+  const { selectedModel } = await inquirer.prompt([
+    {
+      type: "list",
+      name: "selectedModel",
+      message: "Select an Ollama model:",
+      choices,
+      pageSize: 10,
+    },
+  ]);
+
+  if (selectedModel === "__custom__") {
+    const { customModel } = await inquirer.prompt([
+      {
+        type: "input",
+        name: "customModel",
+        message: "Enter custom model name:",
+        validate: (input: string) => {
+          if (!input.trim()) {
+            return "Please enter a model name.";
+          }
+          return true;
+        },
+      },
+    ]);
+
+    return customModel.trim();
+  }
+
+  return selectedModel;
+}
+
 function displayWelcomeBanner() {
   const title = figlet.textSync("Ollama CLI", {
     font: "ANSI Shadow",
@@ -401,6 +527,18 @@ async function handleSpecialCommands(
 async function main() {
   displayWelcomeBanner();
 
+  // Select Ollama model
+  console.log(chalk.cyan("🤖 Model Selection\n"));
+  const selectedModel = await selectModel();
+  console.log(
+    boxen(chalk.bold.green(`Selected Model: ${chalk.cyan(selectedModel)}`), {
+      padding: 1,
+      margin: 1,
+      borderStyle: "round",
+      borderColor: "green",
+    })
+  );
+
   // Validate the entire servers configuration
   try {
     ServersConfigSchema.parse(servers);
@@ -464,7 +602,7 @@ async function main() {
       messages.push({ role: "user", content: userInput });
 
       const result = streamText({
-        model: ollama(modelName),
+        model: ollama(selectedModel),
         providerOptions: { ollama: { think: true } },
         messages,
         tools: aiTools,

@@ -11,12 +11,14 @@ A beautiful, robust command-line interface for interacting with multiple Model C
 
 - 🔗 **Multi-Server Support** - Connect to multiple MCP servers simultaneously
 - 🎯 **Tool Conflict Resolution** - Automatic handling of duplicate tool names across servers
+- 🤖 **Dynamic Model Selection** - Interactive selection from available Ollama models
 - 🎨 **Beautiful Interface** - Colorful CLI with ASCII art, spinners, and bordered displays
 - 🛡️ **Robust Error Handling** - Graceful handling of connection failures and runtime errors
 - 📋 **Interactive Commands** - Built-in help, tool listing, and conversation management
 - ⚡ **Real-time Feedback** - Loading spinners and status updates for all operations
 - 🔧 **Type Safety** - Full TypeScript support with Zod schema validation
 - 🎛️ **Configurable** - Easy server configuration with validation
+- 🔍 **Smart Filtering** - Automatically filters out embedding models from selection
 
 ## 🚀 Quick Start
 
@@ -68,6 +70,22 @@ Once running, you can use these built-in commands:
 Connect to multiple Model Context Protocol servers
 Type "help" for available commands or "exit" to quit
 
+🤖 Model Selection
+
+Fetching available Ollama models...
+✓ Found 5 chat models (filtered out 2 embedding models)
+
+? Select an Ollama model: (Use arrow keys)
+❯ llama3.2:3b (available)
+  qwen2.5:7b (available)
+  mistral:7b (available)
+  codellama:7b (available)
+  phi3:mini (available)
+  ──────────────
+  Enter custom model name
+
+Selected Model: llama3.2:3b
+
 🔌 Connecting to MCP servers...
 ✓ Connected to time (3 tools available)
 
@@ -82,12 +100,12 @@ Assistant: I'll check the current time for you.
   "content": [
     {
       "type": "text",
-      "text": "Current time: 2025-09-16T21:23:52+03:00"
+      "text": "Current time: 2025-09-16T21:41:59+03:00"
     }
   ]
 }
 
-The current time is 9:23:52 PM on September 16, 2025 (UTC+3).
+The current time is 9:41:59 PM on September 16, 2025 (UTC+3).
 ```
 
 ## ⚙️ Configuration
@@ -133,11 +151,30 @@ get_weather → weather_get_weather (from weather)
 get_time → backup_get_time (from backup)
 ```
 
+## 🤖 Model Selection
+
+### Dynamic Model Discovery
+
+- **Automatic Detection** - Fetches available models from Ollama API
+- **Smart Filtering** - Automatically excludes embedding models (containing "embed")
+- **Interactive Selection** - Beautiful dropdown interface with arrow key navigation
+- **Custom Model Support** - Option to enter any model name manually
+- **Visual Feedback** - Loading spinners and model count display
+
+### Model Selection Flow
+
+1. **API Query** - Connects to `localhost:11434/api/tags`
+2. **Filter Models** - Removes embedding models from the list
+3. **Interactive Prompt** - Shows available models with "(available)" indicator
+4. **Confirmation** - Displays selected model in a bordered box
+5. **Fallback Options** - Manual entry if no models found or custom model needed
+
 ## 🎨 UI Features
 
 ### Visual Elements
 
 - **Rainbow ASCII Banner** - Eye-catching startup display
+- **Model Selection Interface** - Interactive dropdown with filtering
 - **Colored Status Messages** - Green (success), Red (error), Yellow (warning)
 - **Loading Spinners** - Real-time feedback for connections and operations
 - **Bordered Displays** - Clean, organized information presentation
@@ -149,6 +186,7 @@ get_time → backup_get_time (from backup)
 - **Configuration errors** - Clear validation messages with specific issues
 - **Runtime errors** - Graceful recovery with helpful suggestions
 - **Graceful shutdown** - Clean exit with Ctrl+C
+- **Ollama connectivity** - Clear messages if Ollama service is unavailable
 
 ## 📚 API Reference
 
@@ -169,6 +207,18 @@ Generates unique tool names to prevent conflicts.
 #### `handleSpecialCommands(input, toolMapping)`
 
 Processes built-in CLI commands (help, list-tools, etc.).
+
+#### `listOllamaModels()`
+
+Fetches available models from Ollama API and filters out embedding models.
+
+#### `selectModel()`
+
+Interactive model selection with dropdown interface and custom model support.
+
+#### `isEmbeddingModel(modelName)`
+
+Detects embedding models by checking for "embed" keyword in model names.
 
 ### Configuration Types
 
